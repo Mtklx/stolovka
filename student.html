@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0" name="viewport">
+  <title>Кабинет ученика</title>
+  <link href="assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+
+  <div class="container py-4">
+    <h1 class="mb-4 text-center">Кабинет ученика</h1>
+
+    <div class="row g-3">
+      <!-- Дата -->
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-header">
+            Дата
+          </div>
+          <div class="card-body">
+            <label for="order-date" class="form-label">Выберите дату, на которую хотите заказать еду</label>
+            <input type="date" id="order-date" class="form-control">
+          </div>
+        </div>
+      </div>
+
+      <!-- Меню -->
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-header">
+            Меню
+          </div>
+          <div class="card-body">
+            <div class="mb-3">
+              <p class="mb-1 fw-semibold">Приём пищи:</p>
+              <div class="btn-group w-100" role="group" aria-label="Выбор приёма пищи">
+                <input type="radio" class="btn-check" name="meal-type" id="meal-breakfast" value="breakfast" autocomplete="off" checked>
+                <label class="btn btn-outline-primary" for="meal-breakfast">Завтрак</label>
+
+                <input type="radio" class="btn-check" name="meal-type" id="meal-lunch" value="lunch" autocomplete="off">
+                <label class="btn btn-outline-primary" for="meal-lunch">Обед</label>
+              </div>
+            </div>
+
+            <div id="menu-list" class="mb-3">
+              <!-- Список блюд подставляется через JS -->
+            </div>
+
+            <div class="mb-2">
+              <label for="select-dish" class="form-label">Выберите блюдо</label>
+              <select id="select-dish" class="form-select">
+                <option selected disabled>выберите блюдо</option>
+              </select>
+            </div>
+
+            <div class="mb-3 d-flex align-items-end gap-2">
+              <div class="flex-grow-1">
+                <label for="dish-qty" class="form-label">Количество</label>
+                <input type="number" id="dish-qty" class="form-control" min="1" value="1">
+              </div>
+              <button id="add-to-cart" class="btn btn-success mt-2">Добавить в корзину</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Корзина -->
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-header">
+            Корзина
+          </div>
+          <div class="card-body">
+            <p class="card-text mb-2">Сюда попадают выбранные блюда.</p>
+            <ul id="cart-items" class="list-group mb-2">
+              <!-- Пункты корзины -->
+            </ul>
+            <p class="mb-0"><strong>Всего позиций:</strong> <span id="cart-count">0</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 mt-3">
+      <!-- Профиль -->
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-header">
+            Профиль
+          </div>
+          <div class="card-body">
+            <p class="card-text mb-1"><strong>Имя и фамилия:</strong></p>
+            <p class="card-text" id="student-name">Не указано</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row mt-4">
+      <div class="col-12 d-flex flex-wrap gap-2 justify-content-center">
+        <button id="checkout-btn" class="btn btn-primary">Оформить заказ</button>
+        <button id="clear-cart-btn" class="btn btn-outline-danger">Удалить все блюда</button>
+        <button id="back-to-register-btn" class="btn btn-outline-secondary">Вернуться к регистрации</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const breakfastMenu = {
+      'Напитки': ['Чай', 'Кофе', 'Какао'],
+      'Десерты': ['Йогурт', 'Печенье', 'Маффин', 'Брауни', 'Булочка с корицей'],
+      'Основные блюда': ['Гречка', 'Варёные яйца', 'Паста', 'Овсянка на молоке', 'Белый рис', 'Хлопья с молоком'],
+      'Добавка к основным блюдам': ['Сосиски', 'Наггетсы', 'Тост', 'Яичница', 'Бифштекс', 'Салат']
+    };
+
+    const lunchMenu = {
+      'Супы': ['Борщ', 'Щи', 'Куриный суп'],
+      'Горячее': ['Котлета с пюре', 'Плов', 'Макароны с курицей'],
+      'Гарниры': ['Рис', 'Гречка', 'Овощи на пару'],
+      'Напитки': ['Компот', 'Сок', 'Кисель']
+    };
+
+    const menuListEl = document.getElementById('menu-list');
+    const selectDishEl = document.getElementById('select-dish');
+    const mealRadios = document.querySelectorAll('input[name="meal-type"]');
+    const qtyInput = document.getElementById('dish-qty');
+    const addToCartBtn = document.getElementById('add-to-cart');
+    const cartItemsEl = document.getElementById('cart-items');
+    const cartCountEl = document.getElementById('cart-count');
+    const checkoutBtn = document.getElementById('checkout-btn');
+    const clearCartBtn = document.getElementById('clear-cart-btn');
+    const backToRegisterBtn = document.getElementById('back-to-register-btn');
+    const studentNameEl = document.getElementById('student-name');
+
+    const cart = {}; // { 'Название блюда': количество }
+
+    function getCurrentMenu() {
+      const selected = document.querySelector('input[name="meal-type"]:checked')?.value;
+      return selected === 'lunch' ? lunchMenu : breakfastMenu;
+    }
+
+    function renderMenuList() {
+      const menu = getCurrentMenu();
+      menuListEl.innerHTML = '';
+
+      Object.keys(menu).forEach(category => {
+        const title = document.createElement('p');
+        title.className = 'mb-1 fw-semibold';
+        title.textContent = category + ':';
+        menuListEl.appendChild(title);
+
+        const ul = document.createElement('ul');
+        ul.className = 'mb-2';
+        menu[category].forEach(dish => {
+          const li = document.createElement('li');
+          li.textContent = dish;
+          ul.appendChild(li);
+        });
+        menuListEl.appendChild(ul);
+      });
+    }
+
+    function renderDishSelect() {
+      const menu = getCurrentMenu();
+      selectDishEl.innerHTML = '';
+
+      const placeholder = document.createElement('option');
+      placeholder.disabled = true;
+      placeholder.selected = true;
+      placeholder.textContent = 'выберите блюдо';
+      selectDishEl.appendChild(placeholder);
+
+      Object.values(menu).flat().forEach(dish => {
+        const opt = document.createElement('option');
+        opt.value = dish;
+        opt.textContent = dish;
+        selectDishEl.appendChild(opt);
+      });
+    }
+
+    function renderCart() {
+      cartItemsEl.innerHTML = '';
+      let totalCount = 0;
+
+      Object.entries(cart).forEach(([dish, qty]) => {
+        if (qty <= 0) return;
+
+        const li = document.createElement('li');
+        li.className = 'list-group-item d-flex justify-content-between align-items-center';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = dish;
+
+        const controls = document.createElement('div');
+        controls.className = 'btn-group btn-group-sm align-items-center';
+
+        const minusBtn = document.createElement('button');
+        minusBtn.type = 'button';
+        minusBtn.className = 'btn btn-outline-secondary cart-minus';
+        minusBtn.textContent = '−';
+        minusBtn.dataset.dish = dish;
+
+        const qtyBadge = document.createElement('span');
+        qtyBadge.className = 'badge bg-primary';
+        qtyBadge.textContent = qty;
+
+        const plusBtn = document.createElement('button');
+        plusBtn.type = 'button';
+        plusBtn.className = 'btn btn-outline-secondary cart-plus';
+        plusBtn.textContent = '+';
+        plusBtn.dataset.dish = dish;
+
+        controls.appendChild(minusBtn);
+        controls.appendChild(qtyBadge);
+        controls.appendChild(plusBtn);
+
+        li.appendChild(nameSpan);
+        li.appendChild(controls);
+        cartItemsEl.appendChild(li);
+
+        totalCount += qty;
+      });
+
+      cartCountEl.textContent = totalCount;
+    }
+
+    // Слушатели
+    mealRadios.forEach(radio => {
+      radio.addEventListener('change', () => {
+        renderMenuList();
+        renderDishSelect();
+      });
+    });
+
+    addToCartBtn.addEventListener('click', () => {
+      const selectedDish = selectDishEl.value;
+      const qty = parseInt(qtyInput.value, 10);
+
+      if (!selectedDish || isNaN(qty) || qty <= 0) {
+        alert('Пожалуйста, выберите блюдо и укажите количество больше 0.');
+        return;
+      }
+
+      cart[selectedDish] = (cart[selectedDish] || 0) + qty;
+      renderCart();
+    });
+
+    // Плюс/минус в корзине
+    cartItemsEl.addEventListener('click', (event) => {
+      const target = event.target;
+      if (target.classList.contains('cart-plus')) {
+        const dish = target.dataset.dish;
+        cart[dish] = (cart[dish] || 0) + 1;
+        renderCart();
+      } else if (target.classList.contains('cart-minus')) {
+        const dish = target.dataset.dish;
+        if (cart[dish]) {
+          cart[dish] -= 1;
+          if (cart[dish] <= 0) {
+            delete cart[dish];
+          }
+          renderCart();
+        }
+      }
+    });
+
+    // Профиль: подставляем имя и фамилию ученика из localStorage
+    if (studentNameEl) {
+      const fullName = localStorage.getItem('student_full_name');
+      if (fullName && fullName.trim() !== '') {
+        studentNameEl.textContent = fullName;
+      }
+    }
+
+    // Кнопка "Вернуться к регистрации"
+    backToRegisterBtn.addEventListener('click', () => {
+      window.location.href = 'register.html';
+    });
+
+    // Кнопка "Удалить все блюда"
+    clearCartBtn.addEventListener('click', () => {
+      Object.keys(cart).forEach(key => delete cart[key]);
+      renderCart();
+    });
+
+    // Кнопка "Оформить заказ"
+    checkoutBtn.addEventListener('click', () => {
+      const items = Object.entries(cart);
+      if (items.length === 0) {
+        alert('Корзина пуста. Добавьте хотя бы одно блюдо.');
+        return;
+      }
+
+      const dateValue = document.getElementById('order-date').value;
+      const dateText = dateValue ? dateValue : 'дата не выбрана';
+
+      const summaryLines = items.map(([dish, qty]) => `${dish} — ${qty} шт.`);
+      const summaryText = summaryLines.join('\n');
+
+      alert(`Заказ на дату: ${dateText}\n\nБлюда:\n${summaryText}\n\n(Это демонстрация. Здесь может быть отправка заказа на сервер.)`);
+    });
+
+    // Инициализация
+    renderMenuList();
+    renderDishSelect();
+  </script>
+
+</body>
+
+</html>
